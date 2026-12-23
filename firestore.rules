@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'keerthanashankar.2007@gmail.com'
+      );
+    }
+
+    // --- Validation Helpers (Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'name', 'phone', 'organization', 'role', 'department', 'joinedDate', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('organization' in data) || (data.organization is string && data.organization.size() <= 160)) &&
+        data.role in ['admin', 'manager', 'worker', 'user'] &&
+        (!('department' in data) || (data.department is string && data.department.size() <= 120)) &&
+        (!('joinedDate' in data) || (data.joinedDate is string && data.joinedDate.size() <= 32)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlantRecord(data, userId, plantId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'plantCategory', 'plantOrigin', 'species', 'healthStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'plantCategory', 'plantOrigin', 'species', 'botanicalName',
+          'locationLabel', 'zoneId', 'healthStatus', 'heightCm', 'soilMoisturePct',
+          'wateringIntervalDays', 'nextWateringDate', 'fertilizationIntervalDays',
+          'nextFertilizationDate', 'inspectorNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == plantId &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == userId &&
+        data.plantCategory in ['flower', 'fruit', 'vegetable', 'tree'] &&
+        data.plantOrigin in ['new', 'existing'] &&
+        data.species is string && data.species.size() >= 1 && data.species.size() <= 120 &&
+        (!('botanicalName' in data) || (data.botanicalName is string && data.botanicalName.size() <= 120)) &&
+        (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() <= 160)) &&
+        (!('zoneId' in data) || (data.zoneId is string && data.zoneId.size() <= 32)) &&
+        data.healthStatus in ['healthy', 'attention', 'critical', 'newly_planted'] &&
+        (!('heightCm' in data) || (data.heightCm is number && data.heightCm >= 0 && data.heightCm <= 100000)) &&
+        (!('soilMoisturePct' in data) || (data.soilMoisturePct is number && data.soilMoisturePct >= 0 && data.soilMoisturePct <= 100)) &&
+        (!('wateringIntervalDays' in data) || (data.wateringIntervalDays is number && data.wateringIntervalDays >= 1 && data.wateringIntervalDays <= 365)) &&
+        (!('nextWateringDate' in data) || (data.nextWateringDate is string && data.nextWateringDate.size() <= 32)) &&
+        (!('fertilizationIntervalDays' in data) || (data.fertilizationIntervalDays is number && data.fertilizationIntervalDays >= 1 && data.fertilizationIntervalDays <= 365)) &&
+        (!('nextFertilizationDate' in data) || (data.nextFertilizationDate is string && data.nextFertilizationDate.size() <= 32)) &&
+        (!('inspectorNotes' in data) || (data.inspectorNotes is string && data.inspectorNotes.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAlertRecord(data, userId, alertId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'category', 'type', 'title', 'message', 'isResolved', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerUid', 'plantId', 'category', 'type', 'title', 'message', 'isResolved', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == alertId &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == userId &&
+        (!('plantId' in data) || (data.plantId is string && data.plantId.size() <= 128)) &&
+        data.category in ['normal', 'warning', 'critical'] &&
+        data.type is string && data.type.size() >= 1 && data.type.size() <= 40 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        data.isResolved is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTaskRecord(data, userId, taskId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'title', 'activityType', 'priority', 'status', 'dueDate', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerUid', 'title', 'activityType', 'priority', 'status', 'dueDate', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == taskId &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.activityType is string && data.activityType.size() >= 1 && data.activityType.size() <= 40 &&
+        data.priority in ['low', 'medium', 'high', 'urgent'] &&
+        data.status in ['pending', 'in_progress', 'completed'] &&
+        data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 32 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Admin Collection ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- User Profile (PII Protected) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role != 'admin' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'organization', 'department', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // --- Plants Subcollection ---
+      match /plants/{plantId} {
+        allow get: if isValidId(userId) && isValidId(plantId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && isVerified() && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(plantId) &&
+          isOwner(userId) &&
+          isValidPlantRecord(incoming(), userId, plantId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) && isValidId(plantId) &&
+          isValidPlantRecord(incoming(), userId, plantId) &&
+          incoming().id == existing().id &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'plantCategory', 'plantOrigin', 'species', 'botanicalName', 'locationLabel',
+                'zoneId', 'healthStatus', 'heightCm', 'soilMoisturePct',
+                'wateringIntervalDays', 'nextWateringDate', 'fertilizationIntervalDays',
+                'nextFertilizationDate', 'inspectorNotes', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(plantId) && (isOwner(userId) || isAdmin());
+      }
+
+      // --- Alerts Subcollection ---
+      match /alerts/{alertId} {
+        allow get: if isValidId(userId) && isValidId(alertId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && isVerified() && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(alertId) &&
+          isOwner(userId) &&
+          isValidAlertRecord(incoming(), userId, alertId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) && isValidId(alertId) &&
+          isValidAlertRecord(incoming(), userId, alertId) &&
+          incoming().id == existing().id &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['isResolved', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(alertId) && (isOwner(userId) || isAdmin());
+      }
+
+      // --- Tasks Subcollection ---
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && isVerified() && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(taskId) &&
+          isOwner(userId) &&
+          isValidTaskRecord(incoming(), userId, taskId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) && isValidId(taskId) &&
+          isValidTaskRecord(incoming(), userId, taskId) &&
+          incoming().id == existing().id &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              existing().status != 'completed' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'priority', 'status', 'dueDate', 'notes', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(taskId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

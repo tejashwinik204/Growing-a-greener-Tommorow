@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated GreenTrack user profile and role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "organization": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "manager", "worker", "user"] },
+        "department": { "type": "string", "maxLength": 120 },
+        "joinedDate": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "role", "createdAt", "updatedAt"]
+    },
+    "PlantRecord": {
+      "title": "PlantRecord",
+      "description": "A user-registered flower, fruit, vegetable, or tree with care dates and growth metrics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plantCategory": { "type": "string", "enum": ["flower", "fruit", "vegetable", "tree"] },
+        "plantOrigin": { "type": "string", "enum": ["new", "existing"] },
+        "species": { "type": "string", "maxLength": 120 },
+        "botanicalName": { "type": "string", "maxLength": 120 },
+        "locationLabel": { "type": "string", "maxLength": 160 },
+        "zoneId": { "type": "string", "maxLength": 32 },
+        "healthStatus": { "type": "string", "enum": ["healthy", "attention", "critical", "newly_planted"] },
+        "heightCm": { "type": "number" },
+        "soilMoisturePct": { "type": "number" },
+        "wateringIntervalDays": { "type": "number" },
+        "nextWateringDate": { "type": "string", "maxLength": 32 },
+        "fertilizationIntervalDays": { "type": "number" },
+        "nextFertilizationDate": { "type": "string", "maxLength": 32 },
+        "inspectorNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "plantCategory",
+        "plantOrigin",
+        "species",
+        "healthStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlantCareAlert": {
+      "title": "PlantCareAlert",
+      "description": "Watering, fertilization, and sensor alert scoped to a registered plant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plantId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["normal", "warning", "critical"] },
+        "type": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 500 },
+        "isResolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "category", "type", "title", "message", "isResolved", "createdAt", "updatedAt"]
+    },
+    "PlantCareTask": {
+      "title": "PlantCareTask",
+      "description": "Care to-do task assigned for registered plants.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "activityType": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed"] },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "activityType", "priority", "status", "dueDate", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private user profile document storing email and phone PII."
+    },
+    "/users/{userId}/plants/{plantId}": {
+      "schema": { "$ref": "#/entities/PlantRecord" },
+      "description": "User-registered plants synced to Firestore."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PlantCareAlert" },
+      "description": "Watering, fertilizer, and sensor alerts for a user's plants."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlantCareTask" },
+      "description": "Care tasks for a user's plants."
+    }
+  }
+}

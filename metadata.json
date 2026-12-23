@@ -1,0 +1,8 @@
+{
+  "name": "Remix Sri Sathya Sai Prema Tharu – Smart Plantation and Monitoring System",
+  "description": "Comprehensive plantation management, individual plant health tracking, real-time ESP32 IoT sensor telemetry, interactive GIS zone maps, multilingual support, and field activity scheduling.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
