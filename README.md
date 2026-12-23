@@ -1,5 +1,7 @@
 # Growing a Greener Tomorrow — Sri Sathya Sai Prema Tharu
 
+**🌐 Live demo: https://growing-a-greener-tomorrow.vercel.app**
+
 Smart Plantation and Monitoring System: plantation/grove management, individual
 plant health tracking, ESP32 IoT sensor telemetry, GIS zone maps, tasks/alerts,
 analytics, and multilingual UI (EN/HI/KN/TA/TE).
