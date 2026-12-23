@@ -289,12 +289,20 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server listening on http://0.0.0.0:${PORT}`);
-  });
+  // On Vercel the Express app is handled as a serverless function (see api/index.ts);
+  // only bind a port for local / traditional hosting.
+  if (!process.env.VERCEL) {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Server listening on http://0.0.0.0:${PORT}`);
+    });
+  }
+  return app;
 }
 
-startServer().catch((err) => {
+export const appPromise = startServer().catch((err) => {
   console.error('Server startup failure:', err);
-  process.exit(1);
+  if (!process.env.VERCEL) {
+    process.exit(1);
+  }
+  throw err;
 });

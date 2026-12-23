@@ -1,9 +1,13 @@
 import type { Request, Response, NextFunction } from 'express';
-import type { DecodedIdToken } from 'firebase-admin/auth';
 import { adminAuth } from '../lib/firebase-admin.ts';
 
 export interface AuthRequest extends Request {
-  user?: DecodedIdToken;
+  user?: {
+    uid: string;
+    email?: string;
+    name?: string;
+    [key: string]: unknown;
+  };
 }
 
 export const requireAuth = async (
